@@ -1,0 +1,11 @@
+# Python environment
+.venv/
+__pycache__/
+*.pyc
+
+# Local Vector Database data (Never push heavy binary databases to GitHub)
+chroma_persistent_db/
+
+# Raw data assets
+2026_trends.txt
+warehouse_safety.txt
