@@ -1,15 +1,14 @@
-import os
 import json
 import chromadb
-import requests
-from pypdf import PdfReader  
+import ollama  # <-- Native SDK interface
+import hashlib
+from pypdf import PdfReader
 
 DB_PATH = "./chroma_persistent_db"
 chroma_client = chromadb.PersistentClient(path=DB_PATH)
-collection = chroma_client.get_or_create_collection(name="large_document_knowledge")
 
-def advanced_paragraph_splitter(text, max_words=150, overlap_words=30):
-    """Production-grade text splitter handling sliding window control."""
+def advanced_paragraph_splitter(text, max_words=80, overlap_words=15):
+    """Slices raw text into lighter, optimized semantic context windows."""
     paragraphs = text.split("\n\n")
     chunks = []
     current_chunk = []
@@ -32,131 +31,129 @@ def advanced_paragraph_splitter(text, max_words=150, overlap_words=30):
         
     if current_chunk:
         chunks.append(" ".join(current_chunk))
-        
     return chunks
 
-def extract_and_clean_pdf(file_path):
-    """
-    Reads a PDF page-by-page, extracts raw text, fixes broken formatting 
-    lines caused by margin boundaries, and structures it cleanly.
-    """
-    reader = PdfReader(file_path)
+def extract_and_clean_pdf(uploaded_file, progress_bar):
+    """Reads in-memory PDF stream and feeds real-time UI loading progress states."""
+    reader = PdfReader(uploaded_file)
+    total_pages = len(reader.pages)
     full_text = ""
     
-    print(f"Parsing {len(reader.pages)} pages from target asset...")
     for page_num, page in enumerate(reader.pages):
         page_text = page.extract_text()
         if page_text:
-            # Step 1: Replace hard text layout line wraps with clean spaces
-            # But preserve double newlines if they are actual paragraph breaks
             lines = page_text.split("\n")
-            cleaned_lines = []
-            for line in lines:
-                if line.strip() == "":
-                    cleaned_lines.append("\n\n")  # Keep paragraph structural gaps
-                else:
-                    cleaned_lines.append(line.strip() + " ")
-            
+            cleaned_lines = [line.strip() + " " if line.strip() != "" else "\n\n" for line in lines]
             full_text += "".join(cleaned_lines) + "\n\n"
+        
+        progress_bar.progress((page_num + 1) / total_pages, text=f"Mining page {page_num + 1} of {total_pages}...")
             
     return full_text
 
-def initialize_database():
-    """Ingests, parses, chunks, and indexes a local PDF document asset into vectors."""
-    file_path = "knowledge_source.pdf" 
+def process_and_index_uploaded_pdf(uploaded_file, progress_bar):
+    """Generates collection hashes to dynamic session isolate uploaded document instances."""
+    file_bytes = uploaded_file.getvalue()
+    file_hash = hashlib.md5(file_bytes).hexdigest()
+    collection_name = f"pdf_session_{file_hash}"
     
-    if not os.path.exists(file_path):
-        print(f"Error: {file_path} missing from project directory. Drop your PDF here first.")
-        return
-
-    print("Executing native PDF page text layer mining...")
-    raw_text = extract_and_clean_pdf(file_path)
-
-    print("Executing dynamic sentence-boundary paragraph chunking...")
-    chunks = advanced_paragraph_splitter(raw_text, max_words=120, overlap_words=25)
+    collection = chroma_client.get_or_create_collection(name=collection_name)
     
-    if not chunks:
-        print("No readable text tracks extracted from PDF format container.")
-        return
+    if collection.count() > 0:
+        progress_bar.progress(1.0, text="🚀 Pre-existing file signature verified! Loaded instantly from cache.")
+        return collection_name
 
-    ids = [f"pdf_chunk_{i}" for i in range(len(chunks))]
+    progress_bar.progress(0.1, text="Analyzing document binary tracking tracks...")
+    raw_text = extract_and_clean_pdf(uploaded_file, progress_bar)
     
-    print(f"Syncing {len(chunks)} structural context vectors to ChromaDB...")
-    try:
-        chroma_client.delete_collection(name="large_document_knowledge")
-        global collection
-        collection = chroma_client.create_collection(name="large_document_knowledge")
-    except Exception:
-        pass
-
+    progress_bar.progress(0.8, text="Calculating sentence boundaries and paragraph distributions...")
+    chunks = advanced_paragraph_splitter(raw_text)
+    
+    ids = [f"chunk_{file_hash}_{i}" for i in range(len(chunks))]
+    
+    progress_bar.progress(0.9, text="Generating embedding math matrices and saving vectors to disk...")
     collection.add(ids=ids, documents=chunks)
-    print("🚀 Local PDF asset completely vector indexed and saved to disk!")
-
-def query_local_llm(prompt, combined_context):
-    """Streams data from local Gemma with high-performance tutoring instructions."""
-    url = "http://localhost:11434/api/generate"
     
-    # REFINED PROMPT: Command the model to act like a teacher, not a text index copier
+    progress_bar.progress(1.0, text="🚀 Ingestion complete! Knowledge collection successfully initialized.")
+    return collection_name
+
+def rewrite_query_with_history(user_query, chat_history):
+    """Evaluates short-term chat context to resolve pronouns before vector database execution."""
+    if not chat_history:
+        return user_query
+
+    history_str = ""
+    for turn in chat_history[-3:]:
+        history_str += f"User: {turn['question']}\nAssistant: {turn['answer']}\n"
+
     system_prompt = (
-        "You are an interactive, brilliant AI learning assistant. Your task is to explain complex topics "
-        "to a student. Use the provided book snippets as your foundational source of absolute truth.\n\n"
-        "CRITICAL INSTRUCTIONS:\n"
-        "1. DO NOT copy-paste long paragraphs from the context word-for-word.\n"
-        "2. Break down the formulas and concepts in simple, easy-to-understand student language.\n"
-        "3. Use bullet points and clean structure to make the explanation snappy.\n"
-        "4. If the context does not contain the answer, tell the student cleanly.\n\n"
-        f"Verified Reference Textbook Material:\n{combined_context}"
+        "You are an AI query-refining assistant. Look at the conversation history and the new user question. "
+        "Your sole job is to return a standalone search query that captures the user's intent, resolving any "
+        "pronouns or shorthand (like 'it', 'this', 'that', 'why?').\n\n"
+        "CRITICAL RULE: Respond ONLY with the rewritten search query string. Do not add introductions or explanations.\n\n"
+        f"Conversation History:\n{history_str}"
     )
     
-    payload = {
-        "model": "gemma3:4b", 
-        "prompt": f"{system_prompt}\n\nStudent Question: {prompt}",
-        "stream": True
-    }
     try:
-        # OPTIMIZATION: Bumped timeout to 120 seconds to completely bypass the ReadTimeout error
-        response = requests.post(url, json=payload, stream=True, timeout=120)
-        
-        if response.status_code != 200:
-            yield f"Ollama Server Error {response.status_code}"
-            return
-            
-        for line in response.iter_lines():
-            if line:
-                try:
-                    line_json = json.loads(line.decode('utf-8'))
-                    token = line_json.get("response", "")
-                    if token:
-                        yield token
-                except json.JSONDecodeError:
-                    continue
-    except requests.exceptions.Timeout:
-        yield "⚠️ Local hardware processing limit reached. Try lowering chunk size parameters or freeing up RAM/GPU memory."
-    except Exception as e:
-        yield f"API Connection Error: {str(e)}"
+        # SDK non-streaming call for instantaneous query modification
+        response = ollama.generate(
+            model='gemma3:4b',
+            prompt=f"{system_prompt}\n\nNew Question: {user_query}",
+            stream=False
+        )
+        rewritten = response.get('response', user_query).strip()
+        return rewritten.replace('"', '').replace("'", "")
+    except Exception:
+        return user_query
 
-def retrieve_and_generate(user_query):
-    """Queries for the top 2 contextual pieces to give the LLM lightweight ingestion payloads."""
-    # OPTIMIZATION: Change to n_results=2 to reduce the massive prompt ingestion size
-    results = collection.query(query_texts=[user_query], n_results=2)
+def query_local_llm(prompt, combined_context):
+    """Streams structured evaluation frames natively, eliminating cross-context confusion errors."""
+    system_prompt = (
+        "You are an expert technical QA agent extracting exact definitions from a statistical learning textbook.\n\n"
+        "CRITICAL EXECUTION RULES:\n"
+        "1. Answer the question using ONLY the factual statements provided in the textbook snippets below.\n"
+        "2. If the text compares two different concepts (e.g., supervised vs unsupervised), do not mix their properties or definitions together.\n"
+        "3. Present your answer using clean Markdown headers (###), bold text, and bullet points for high readability.\n"
+        "4. Avoid copy-pasting massive blocks word-for-word. Summarize the target fact directly.\n"
+        "5. If the context snippets do not contain explicit data to address the user query, state: 'The provided document fragments do not contain this specific information.'\n\n"
+        f"Textbook Reference Snippets:\n{combined_context}"
+    )
+    
+    try:
+        response_stream = ollama.generate(
+            model='gemma3:4b',
+            prompt=f"{system_prompt}\n\nUser Question: {prompt}",
+            stream=True
+        )
+        for chunk in response_stream:
+            token = chunk.get('response', '')
+            if token:
+                yield token
+    except Exception as e:
+        yield f"⚠️ Local Engine Error: {str(e)}"
+
+def retrieve_and_generate(user_query, target_collection_name, chat_history=None):
+    """Executes optimized retrieval mapping against conversational session tokens."""
+    if chat_history is None:
+        chat_history = []
+        
+    optimized_search_query = rewrite_query_with_history(user_query, chat_history)
+    collection = chroma_client.get_collection(name=target_collection_name)
+    results = collection.query(query_texts=[optimized_search_query], n_results=2)
     
     if results['documents'] and results['documents'][0]:
         matched_docs_list = results['documents'][0]
         distances_list = results['distances'][0]
         
         if distances_list[0] > 1.45:
-            def generic_msg(): yield "The context required to answer this query cannot be found in the loaded document database."
-            return generic_msg(), [], []
+            def generic_msg(): yield "The context required to answer this query cannot be found."
+            return generic_msg(), [], [], optimized_search_query
             
         combined_context = ""
         for idx, doc in enumerate(matched_docs_list):
             combined_context += f"--- Textbook Snippet #{idx+1} ---\n{doc}\n\n"
             
         llm_stream = query_local_llm(user_query, combined_context)
-        return llm_stream, matched_docs_list, distances_list
+        return llm_stream, matched_docs_list, distances_list, optimized_search_query
         
     def empty_msg(): yield "No matching index document structure found."
-    return empty_msg(), [], []
-
-if __name__ == "__main__":
-    initialize_database()
+    return empty_msg(), [], [], optimized_search_query

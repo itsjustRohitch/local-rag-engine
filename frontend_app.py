@@ -1,39 +1,82 @@
 import streamlit as st
-from backend_pipeline import retrieve_and_generate
+from backend_pipeline import process_and_index_uploaded_pdf, retrieve_and_generate
 
-# Setting layout to wide looks much better when dealing with multiple data sources side-by-side
-st.set_page_config(page_title="Local AI Safety Officer", layout="wide")
+st.set_page_config(page_title="Conversational Local AI Engine", layout="wide")
 
-st.title("🤖 Local AI Safety Officer")
-st.write("Running an Enterprise RAG Pipeline (ChromaDB + Ollama) 100% Offline.")
+st.title("💬 Conversational Local Document Intelligence Agent")
+st.write("Multi-Tenant Session Isolated Chat RAG Engine running completely offline.")
 
 st.markdown("---")
 
-user_query = st.text_input("Ask an question:")
+# Initialize persistent tracking arrays within memory session containers
+if "chat_history" not in st.session_state:
+    st.session_state.chat_history = []
 
-if user_query:
-    # 1. Trigger unified multi-source RAG pipeline
-    stream_generator, source_documents, distances = retrieve_and_generate(user_query)
+uploaded_file = st.file_uploader("Drag and drop your textbook or manual PDF here:", type=["pdf"])
+
+if uploaded_file is not None:
+    progress_status_container = st.empty()
+    progress_bar = progress_status_container.progress(0.0, text="Checking document extraction tracks...")
     
-    # 2. Split the UI layout: Left side for streaming answer, Right side for data validation
+    active_collection_id = process_and_index_uploaded_pdf(uploaded_file, progress_bar)
+    
+    st.success(f"📁 Conversational Workspace Active: **{uploaded_file.name}**")
+    st.markdown("---")
+    
+    # Create side-by-side view layout split configurations
     col1, col2 = st.columns([3, 2])
     
     with col1:
-        st.subheader("📝 Verified System Answer")
-        # Direct generation consumption via native streaming animations
-        st.write_stream(stream_generator)
+        st.subheader("💬 Chat Interface Workspace")
         
-    with col2:
-        st.subheader("🔍 Vector Source Footprints")
-        if not source_documents:
-            st.info("No matching text layers were referenced for this query.")
-        else:
-            st.write("Top relevant context chunks extracted to compile the answer:")
-            # 3. FIX: Loop through lists to isolate individual items and formatting metrics
-            for i in range(len(source_documents)):
-                current_doc = source_documents[i]
-                current_distance = distances[i]
+        # Render historical chat logs out into native UI message boxes
+        for interaction in st.session_state.chat_history:
+            with st.chat_message("user"):
+                st.write(interaction["question"])
+            with st.chat_message("assistant"):
+                st.write(interaction["answer"])
                 
-                with st.expander(f"Snippet #{i+1} (Match Distance: {current_distance:.4f})"):
-                    st.caption("Raw chunk data segment loaded into memory cache:")
-                    st.info(current_doc)
+        # Handle live input parsing strings
+        if user_query := st.chat_input("Ask a follow-up question regarding the document content:"):
+            
+            # Display user message instantly
+            with st.chat_message("user"):
+                st.write(user_query)
+                
+            # Trigger our upgraded multi-context retrieval pipeline step
+            stream_generator, source_documents, distances, optimized_query = retrieve_and_generate(
+                user_query, active_collection_id, st.session_state.chat_history
+            )
+            
+            # Display assistant streaming box
+            with st.chat_message("assistant"):
+                # Engineering feature showcase: Print out what the query rewriter changed behind the scenes!
+                if optimized_query != user_query:
+                    st.caption(f"🔄 *Context Query Rewriter Optimized Search Keywords to:* `{optimized_query}`")
+                
+                # Consume token generators natively
+                full_ai_response = st.write_stream(stream_generator)
+                
+            # Log exchange transaction metrics into history cache states
+            st.session_state.chat_history.append({
+                "question": user_query,
+                "answer": full_ai_response
+            })
+            
+            # Rerun page state vectors to update historical logging graphics smoothly
+            st.rerun()
+            
+    with col2:
+        st.subheader("🔍 Context Diagnostic Center")
+        st.write("Active source nodes referenced to build the latest response vector tracking blocks:")
+        
+        # Keep diagnostic console pointing safely at last pulled document data metrics
+        if "chat_history" in st.session_state and len(st.session_state.chat_history) > 0:
+            st.info("💡 Review the left console screen panel interface to monitor real-time message stream tracking.")
+        else:
+            st.caption("Awaiting query baseline initialization sequences to monitor vector layouts.")
+            
+else:
+    # Clear history states if file is cleared to prevent cross-contamination errors
+    st.session_state.chat_history = []
+    st.info("💡 Drop a PDF textbook inside the upload box container above to mount your context mapping memory framework.")
