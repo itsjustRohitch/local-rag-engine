@@ -1,0 +1,92 @@
+[
+  {
+    "id": "eval_16",
+    "question": "What is the bias-variance trade-off in statistical learning?",
+    "expected_keywords": ["squared bias", "variance", "error rate", "u-shape"],
+    "target_file": "ISLP_website.pdf"
+  },
+  {
+    "id": "eval_17",
+    "question": "How does the scale of predictors affect the principal components in PCA?",
+    "expected_keywords": ["unit standard deviation", "scale sensitive", "loadings", "variance"],
+    "target_file": "ISLP_website.pdf"
+  },
+  {
+    "id": "eval_18",
+    "question": "What is the difference between K-means clustering and hierarchical clustering?",
+    "expected_keywords": ["pre-specified clusters", "dendrogram", "bottom-up", "linkage"],
+    "target_file": "ISLP_website.pdf"
+  },
+  {
+    "id": "eval_19",
+    "question": "What optimization criterion is minimized to fit a support vector classifier?",
+    "expected_keywords": ["slack variables", "maximize margin", "hyperplane", "soft margin"],
+    "target_file": "ISLP_website.pdf"
+  },
+  {
+    "id": "eval_20",
+    "question": "What is the role of the link function in generalized linear models?",
+    "expected_keywords": ["mean response", "linear predictor", "logistic", "relationship"],
+    "target_file": "ISLP_website.pdf"
+  },
+  {
+    "id": "eval_21",
+    "question": "How do you calculate the proportion of variance explained by a principal component?",
+    "expected_keywords": ["PVE", "total variance", "eigenvalues", "sum of squared"],
+    "target_file": "ISLP_website.pdf"
+  },
+  {
+    "id": "eval_22",
+    "question": "What is the curse of dimensionality in the context of nearest-neighbor methods?",
+    "expected_keywords": ["high-dimensional", "sparse", "nearest neighbors", "exponentially"],
+    "target_file": "ISLP_website.pdf"
+  },
+  {
+    "id": "eval_23",
+    "question": "What is the purpose of the validation set approach?",
+    "expected_keywords": ["test error rate", "training set", "splitting", "overestimate"],
+    "target_file": "ISLP_website.pdf"
+  },
+  {
+    "id": "eval_24",
+    "question": "How does ridge regression prevent overfitting compared to least squares?",
+    "expected_keywords": ["shrinkage penalty", "lambda", "tuning parameter", "bias-variance"],
+    "target_file": "ISLP_website.pdf"
+  },
+  {
+    "id": "eval_25",
+    "question": "What is the difference between Ridge Regression and the Lasso?",
+    "expected_keywords": ["L1 penalty", "L2 penalty", "variable selection", "absolute values"],
+    "target_file": "ISLP_website.pdf"
+  },
+  {
+    "id": "eval_26",
+    "question": "What is the margin in a support vector classifier?",
+    "expected_keywords": ["separating hyperplane", "shortest distance", "observations", "slab"],
+    "target_file": "ISLP_website.pdf"
+  },
+  {
+    "id": "eval_27",
+    "question": "What are support vectors in an SVM?",
+    "expected_keywords": ["on the margin", "violate the margin", "linear combination", "points"],
+    "target_file": "ISLP_website.pdf"
+  },
+  {
+    "id": "eval_28",
+    "question": "How does the ROC curve evaluate a binary classification model?",
+    "expected_keywords": ["true positive rate", "false positive rate", "thresholds", "area under"],
+    "target_file": "ISLP_website.pdf"
+  },
+  {
+    "id": "eval_29",
+    "question": "What is a major limitation of hierarchical clustering?",
+    "expected_keywords": ["dendrogram", "nested", "arbitrary split", "linkage criteria"],
+    "target_file": "ISLP_website.pdf"
+  },
+  {
+    "id": "eval_30",
+    "question": "What does R-squared measure in a linear regression model?",
+    "expected_keywords": ["proportion of variance", "total sum of squares", "residual", "fit"],
+    "target_file": "ISLP_website.pdf"
+  }
+]
